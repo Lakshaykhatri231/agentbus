@@ -28,6 +28,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/staysup/agentbus/jobs"
 	"github.com/staysup/agentbus/queue"
 	"github.com/staysup/agentbus/runner"
 )
@@ -71,7 +72,7 @@ func (c config) modeName() string {
 	return c.mode
 }
 
-const usage = `usage: agentbus up     [-listen 127.0.0.1:8787] [-origin http://localhost:5173] [-replay=false] [-open]
+const usage = `usage: agentbus up     [-listen 127.0.0.1:8787] [-origin http://localhost:5173] [-name NAME] [-replay=false] [-open]
        agentbus server [-listen 127.0.0.1:8787] [-origin http://localhost:5173] [-replay=false]
        agentbus runner -server URL [-name NAME] [-folder DIR]... [-hide DIR]... [-labels a,b] [-listen 127.0.0.1:0] [-replay=false]
        agentbus open   [-listen 127.0.0.1:8787] [-print]   (a new one-time sign-in link for the running up or server; opens it here)
@@ -152,6 +153,11 @@ func parse(args []string, home string, stderr io.Writer) (config, bool) {
 		runnerName = fl.String("name", "", "the runner's name; default the host name")
 		gatewayMode = fl.String("gateway", gatewayServer, "kept for commands from before 0.5.10; server is the only value. A runner gets its agents' credentials from control, never from this machine")
 	}
+	if c.mode == modeUp {
+		// The built-in runner's name, handed on to it (spawnRunner) as a
+		// runner's own -name is.
+		runnerName = fl.String("name", "", "this machine's name on the Machines page; default the host name. A machine's name is set when it first registers: one that has registered keeps its name")
+	}
 	if c.mode == modeRunner {
 		for _, a := range args[1:] {
 			if a == "-enroll-token-file" || strings.HasPrefix(a, "-enroll-token-file=") || strings.HasPrefix(a, "--enroll-token-file") {
@@ -166,6 +172,16 @@ func parse(args []string, home string, stderr io.Writer) (config, bool) {
 	if fl.NArg() > 0 {
 		fmt.Fprintf(stderr, "%s: unexpected argument %q\n", name, fl.Arg(0))
 		return c, false
+	}
+	// A name control would refuse is said here, as the program starts: up's
+	// built-in runner would otherwise fail to register, and say why only in
+	// its own log. Left out, it is the host name, as before.
+	if runnerName != nil && *runnerName != "" && !jobs.RunnerNameOK(*runnerName) {
+		fmt.Fprintf(stderr, "%s: -name must be 1 to %d bytes with no control characters\n", name, jobs.MaxRunnerName)
+		return c, false
+	}
+	if c.mode == modeUp {
+		c.runnerName = *runnerName
 	}
 	// compat 0.6.7: drop -max-runs; compat 0.6.11: drop -capacity. A command
 	// from before either keeps starting, told where the limit is now.

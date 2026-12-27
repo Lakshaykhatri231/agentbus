@@ -88,6 +88,19 @@ func normalCode(s string) string {
 	return strings.ToUpper(strings.NewReplacer("-", "", " ", "").Replace(s))
 }
 
+// MaxRunnerName is the longest machine name control takes, in bytes, on an
+// enroll or a sign-in (checkEnroll).
+const MaxRunnerName = 128
+
+// RunnerNameOK says name passes both of control's checks of a machine's
+// name: an enroll's 1 to MaxRunnerName bytes (checkEnroll), and a sign-in's
+// no control character (checkName). The runner, join and up check a -name
+// with it as they start, so a bad name is said there, not in the built-in
+// runner's log.
+func RunnerNameOK(name string) bool {
+	return name != "" && len(name) <= MaxRunnerName && checkName(name)
+}
+
 // checkName refuses a name with a control character: a sign-in's name comes
 // from anyone who reaches control, and the Runners page shows it.
 func checkName(name string) bool {

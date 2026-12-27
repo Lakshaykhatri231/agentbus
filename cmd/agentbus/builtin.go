@@ -321,6 +321,10 @@ func held(path string) bool {
 func (s *service) spawnRunner(rc config) error {
 	// Its turns at once is its machine's row's on control, as for any runner.
 	args := []string{modeRunner, "-server", rc.server}
+	// up's -name, which the runner uses only when it registers.
+	if rc.runnerName != "" {
+		args = append(args, "-name", rc.runnerName)
+	}
 	if rc.noReplay {
 		args = append(args, "-replay=false")
 	}
