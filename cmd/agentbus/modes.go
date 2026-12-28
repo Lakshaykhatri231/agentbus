@@ -26,6 +26,7 @@ import (
 	"io"
 	"net/url"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/staysup/agentbus/jobs"
@@ -70,6 +71,15 @@ func (c config) modeName() string {
 		return "up"
 	}
 	return c.mode
+}
+
+// nameRule is what up and join say of a -name jobs.RunnerNameOK refuses.
+var nameRule = "-name must be 1 to " + strconv.Itoa(jobs.MaxRunnerName) + " bytes of UTF-8 with no ASCII control characters"
+
+// nameOK says a -name is left out (the host name) or passes
+// jobs.RunnerNameOK.
+func nameOK(name string) bool {
+	return name == "" || jobs.RunnerNameOK(name)
 }
 
 const usage = `usage: agentbus up     [-listen 127.0.0.1:8787] [-origin http://localhost:5173] [-name NAME] [-replay=false] [-open]
@@ -156,7 +166,7 @@ func parse(args []string, home string, stderr io.Writer) (config, bool) {
 	if c.mode == modeUp {
 		// The built-in runner's name, handed on to it (spawnRunner) as a
 		// runner's own -name is.
-		runnerName = fl.String("name", "", "this machine's name on the Machines page; default the host name. A machine's name is set when it first registers: one that has registered keeps its name")
+		runnerName = fl.String("name", "", "this machine's name on the Machines page; default the host name. It counts when the machine registers: one that is registered keeps its name")
 	}
 	if c.mode == modeRunner {
 		for _, a := range args[1:] {
@@ -173,14 +183,15 @@ func parse(args []string, home string, stderr io.Writer) (config, bool) {
 		fmt.Fprintf(stderr, "%s: unexpected argument %q\n", name, fl.Arg(0))
 		return c, false
 	}
-	// A name control would refuse is said here, as the program starts: up's
-	// built-in runner would otherwise fail to register, and say why only in
-	// its own log. Left out, it is the host name, as before.
-	if runnerName != nil && *runnerName != "" && !jobs.RunnerNameOK(*runnerName) {
-		fmt.Fprintf(stderr, "%s: -name must be 1 to %d bytes of UTF-8 with no control characters\n", name, jobs.MaxRunnerName)
-		return c, false
-	}
 	if c.mode == modeUp {
+		// Checked as join checks its own (login.go), before anything
+		// starts, so a -name follows one rule whether up or join sends
+		// it. Left out, it is the host name, as before. A runner's own
+		// -name is not checked: only up's built-in runner sends it.
+		if !nameOK(*runnerName) {
+			fmt.Fprintf(stderr, "%s: %s\n", name, nameRule)
+			return c, false
+		}
 		c.runnerName = *runnerName
 	}
 	// compat 0.6.7: drop -max-runs; compat 0.6.11: drop -capacity. A command

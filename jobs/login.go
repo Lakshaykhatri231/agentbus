@@ -93,14 +93,13 @@ func normalCode(s string) string {
 // enroll or a sign-in (checkEnroll).
 const MaxRunnerName = 128
 
-// RunnerNameOK says name passes both of control's checks of a machine's
-// name: an enroll's 1 to MaxRunnerName bytes (checkEnroll), and a sign-in's
-// no control character (checkName). It must be UTF-8 too: the runner sends
-// it in JSON, which writes each invalid byte as U+FFFD, three bytes, so
-// control would read another name, and a longer one (found in review on
-// #813: 43 bytes of 0xff arrived as 129). The runner, join and up check a
-// -name with it as they start, so a bad name is said there, not in the
-// built-in runner's log.
+// RunnerNameOK says name passes control's checks of a machine's name: an
+// enroll's 1 to MaxRunnerName bytes (checkEnroll), and a sign-in's no ASCII
+// control character (checkName). It must be UTF-8 too: the runner sends it
+// in JSON, which writes each invalid byte as U+FFFD, three bytes, so control
+// would read another name, or a longer one (found in review on #813: 43
+// bytes of 0xff arrived as 129). up and join check a -name with it before
+// they send it.
 func RunnerNameOK(name string) bool {
 	return name != "" && len(name) <= MaxRunnerName && utf8.ValidString(name) && checkName(name)
 }

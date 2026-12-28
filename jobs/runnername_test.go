@@ -25,6 +25,7 @@ func TestRunnerNameOK(t *testing.T) {
 		"a\tb":                                 false,
 		"a\x00b":                               false,
 		"a\x7fb":                               false,
+		"a\u0085b":                             true, // C1: checkName refuses ASCII controls only
 		// Not UTF-8: JSON sends each byte as U+FFFD, so control would read
 		// another name (42 bytes) or a longer one it refuses (43 bytes,
 		// found in review on #813).

@@ -59,10 +59,9 @@ func storedGeneration(t *testing.T, home string) int64 {
 	return gen
 }
 
-// agentbus up -name names its built-in machine, as agentbus runner -name
-// names a runner, across up and its runner's own process: the name is the
-// one the runner registers with, so a later start with another -name, or
-// none, keeps it, and it stays one machine.
+// agentbus up -name names its built-in machine, across up and its runner's
+// own process: the name is the one the runner registers with, so a later
+// start with another -name, or none, keeps it, and it stays one machine.
 func TestUpNameNamesItsMachine(t *testing.T) {
 	t.Parallel() // its own up, runner and data folder
 	bin := agentbusBinary(t)
@@ -100,13 +99,16 @@ func TestUpNameNamesItsMachine(t *testing.T) {
 	}
 }
 
-// A machine keeps the name it first registered with, so up's is renamed as
-// changes/up-name.added.md says: with up stopped, agentbus server removes
-// the machine once it has been offline a minute (control's clock,
-// AGENTBUS_TEST_CLOCK_SKEW_FILE), and up -name then registers it again,
-// the same machine under the new name. While up runs its runner is never
-// offline that long, so this is the one way (found in review on #813).
-func TestUpNameRenamesAfterARemoval(t *testing.T) {
+// up's -name counts whenever its machine registers, a registration after a
+// removal too: the runner's saved sign-in no longer works, it enrolls again,
+// and control lists the same machine id under the name it enrolled with.
+// Up's runner is offline only once up has stopped and its runner has left
+// (a running turn keeps it running; here none runs), so agentbus server
+// removes it, once offline a minute by control's clock
+// (AGENTBUS_TEST_CLOCK_SKEW_FILE). A removal is no rename (it ends the
+// machine's waiting turns as failed and drops its turns at once): this
+// checks the name a registration takes, nothing else.
+func TestUpNameCountsWhenItRegistersAgain(t *testing.T) {
 	t.Parallel() // its own up, server, runner and data folder
 	bin := agentbusBinary(t)
 	home := t.TempDir()
@@ -137,13 +139,13 @@ func TestUpNameRenamesAfterARemoval(t *testing.T) {
 	_ = server.Process.Signal(syscall.SIGTERM)
 	testwait.Recv2(t, "agentbus server to stop on SIGTERM", done)
 
-	up = startUp(t, bin, "up", addr, env, "-name", "renamed")
-	waitFor(t, "the machine is back online as renamed", func() bool {
+	up = startUp(t, bin, "up", addr, env, "-name", "second name")
+	waitFor(t, "the machine registered again as second name", func() bool {
 		rs = x.runnersListed()
-		return len(rs) == 1 && rs[0].Name == "renamed" && rs[0].Online
+		return len(rs) == 1 && rs[0].Name == "second name" && rs[0].Online
 	})
 	if rs[0].ID != machine {
-		t.Fatalf("renamed machine %s, want the same machine %s", rs[0].ID, machine)
+		t.Fatalf("registered again as machine %s, want the same machine %s", rs[0].ID, machine)
 	}
 }
 
