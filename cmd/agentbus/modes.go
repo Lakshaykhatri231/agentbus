@@ -177,7 +177,7 @@ func parse(args []string, home string, stderr io.Writer) (config, bool) {
 	// built-in runner would otherwise fail to register, and say why only in
 	// its own log. Left out, it is the host name, as before.
 	if runnerName != nil && *runnerName != "" && !jobs.RunnerNameOK(*runnerName) {
-		fmt.Fprintf(stderr, "%s: -name must be 1 to %d bytes with no control characters\n", name, jobs.MaxRunnerName)
+		fmt.Fprintf(stderr, "%s: -name must be 1 to %d bytes of UTF-8 with no control characters\n", name, jobs.MaxRunnerName)
 		return c, false
 	}
 	if c.mode == modeUp {

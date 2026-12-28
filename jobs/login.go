@@ -25,6 +25,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/staysup/agentbus/event"
 	"github.com/staysup/agentbus/queue"
@@ -94,11 +95,14 @@ const MaxRunnerName = 128
 
 // RunnerNameOK says name passes both of control's checks of a machine's
 // name: an enroll's 1 to MaxRunnerName bytes (checkEnroll), and a sign-in's
-// no control character (checkName). The runner, join and up check a -name
-// with it as they start, so a bad name is said there, not in the built-in
-// runner's log.
+// no control character (checkName). It must be UTF-8 too: the runner sends
+// it in JSON, which writes each invalid byte as U+FFFD, three bytes, so
+// control would read another name, and a longer one (found in review on
+// #813: 43 bytes of 0xff arrived as 129). The runner, join and up check a
+// -name with it as they start, so a bad name is said there, not in the
+// built-in runner's log.
 func RunnerNameOK(name string) bool {
-	return name != "" && len(name) <= MaxRunnerName && checkName(name)
+	return name != "" && len(name) <= MaxRunnerName && utf8.ValidString(name) && checkName(name)
 }
 
 // checkName refuses a name with a control character: a sign-in's name comes
